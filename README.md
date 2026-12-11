@@ -1,274 +1,61 @@
-# botc-sim
+# Blood on the Clocktower simulator
 
-A Monte-Carlo **Blood on the Clocktower** simulator (`botc/`): every official character's rules, players that
-reason over every possible evil team and hypothetical Grimoire, a Storyteller that makes its calls, and an exact
-solver for logic puzzles. It grew out of a **Werewolf** simulator (`werewolf/`, described first below), which has
-the same bones (hidden roles, night kills, day votes, claims, whispers, counter-claims) without BotC's role pool.
+[Blood on the Clocktower](https://bloodontheclocktower.com/) (BotC) is a social deduction game, like Werewolf or
+Mafia: a hidden evil team (a Demon and its Minions) kills at night, and the good town executes a suspect each day.
+Unlike Werewolf, every player has a character with an ability (most of them give the town information), the dead
+keep talking and get one last vote, and a Storyteller runs the game, deciding, for example, what false information a
+poisoned or drunk player sees.
 
-The code was written by an LLM (Claude), steered by an experienced player: [FINDINGS.md](FINDINGS.md) reports how the
-simulated games compare with real tables, what the LLM understood and misunderstood about the game, and how LLM
-agents played twelve games of Sects & Violets on their own (logs in [llm_games/](llm_games/)).
+This repository simulates it. It plays thousands of games of any script (set of characters) and reports who wins and
+why. Every official character is implemented with its rules and jinxes. Each simulated player keeps its own notebook of
+what it saw and heard, and reasons over every possible evil team and over hypothetical Grimoires (the Storyteller's
+record of who is what) consistent with it; players claim, bluff, whisper and vote. The Storyteller makes its
+judgment calls to keep the game close. An exact solver handles BotC logic puzzles.
 
-Python 3.10+. The werewolf simulator has no dependencies; the BotC one needs numpy
-(`sudo apt install python3-numpy`).
+The code was written almost entirely by an LLM (Claude, in Claude Code). [FINDINGS.md](FINDINGS.md) reports how the
+simulated games compare with real tables, and what the LLM got right and wrong about the game while building it.
+[llm_games/](llm_games/) has twelve Sects & Violets games played by LLM agents with no simulator.
 
-```bash
-python -m werewolf                                  # 2000 games at default settings
-python -m werewolf --players 12 --wolves 3 --hunter 1 --logic 0.6
-python -m werewolf --sweep forget=0,0.5 --sweep read_skill=0.2,0.6   # grid sweep
-python -m werewolf --verbose --seed 7               # play-by-play of one game
-python -m werewolf --json --sweep trust=0,1 > out.json
-python -m werewolf --help                           # every parameter, grouped
-python experiments.py                               # full battery (~4.5 min cold) -> results/RESULTS.md
-python -m tests.test_sanity                         # leak and sanity checks (~15 s)
-python -m botc --help                               # the Blood on the Clocktower simulator (see below)
-```
+## Quick start
 
-## Information flow
-
-The engine (`game.py`) is the only code that sees the truth. Everything a player says goes
-through it, and it delivers:
-
-- **Public events** go to every listener's notebook: claims, claimed results, repeated
-  whispers and the answers to them, votes, shared reads.
-  - Each listener independently **forgets** each vote, result and shared read with chance
-    `forget`.
-  - Deaths, revealed roles, and *who* claimed *what* are always remembered.
-- **Private events** go to one notebook only:
-  - the seer's results;
-  - the doctor's "I saved X, so X is good";
-  - a whisper;
-  - your own demeanor reads of others;
-  - grudges against whoever voted for you.
-
-Each good player's beliefs are computed **only from their own notebook**
-(`knowledge.py`). For every possible wolf team (a "world"), they add up the log-likelihood
-of everything they hold, then marginalise to get P(each player is a wolf). Decisions
-(`village.py`, `wolves.py`) read only the deciding player's notebook, their own role's
-private state, and what's happening in public right now. Wolves also know their partners,
-and read the room through the **public observer**: a notebook holding only public talk.
-
-**Nobody is believed outright.** The only certainties are the rules: revealed roles, your
-own role, and a revealed seer's results. Everything else is weighed by how reliable that
-kind of statement turns out to be:
-- **Seer claims** are scored by averaging over *who the real seer is*. Each claimant is a
-  wolf, a lying villager, or the real seer, each with its own claim rates and result habits.
-  Not having claimed is evidence too.
-- **A repeated whisper** ("P4 privately claimed seer to me") is the repeater's statement.
-  The named player confirms or denies it. A denial means either the repeater invented it,
-  or the named player whispered and is now lying: one of them is a wolf.
-- **Votes** are scored *in context*. Voting for your accuser, or for the room's top suspect,
-  is what anyone would do. A vote only counts as evidence as far as wolves and villagers vote
-  differently in that context.
-  - `vote_reading` is how much of that difference players perceive.
-  - Smart wolves (`wolf_vote_style=mimic`) vote like a villager reading the room. They only
-    join a wagon on a partner once the partner is doomed, so the main thing left to read is
-    that partner protection.
-- **Shared reads** are weighted by how likely the sharer is good, times `trust`.
-- **Night kills of whisperers.** Someone who privately told you they're the seer also tells you
-  who else they told. If they're killed at night, the wolves may have learned it from one of
-  those others, so the others become suspects. How strongly is measured, like every rate.
-
-**The village's model of the meta is measured, not guessed** (`calibrate.py`). Before
-running a config, the simulator plays 120 sample games of it, counts what each type of
-player actually did, and builds the village's rate table from those counts. It runs two passes:
-a quick one with guessed beliefs, then a full one with the first pass's beliefs, since
-behavior that depends on beliefs shifts once beliefs change. Examples:
-- how often a wolf counter-claims seer;
-- how often a fake seer's result calls a villager a wolf;
-- how often two wolves vote together;
-- how often a repeated whisper gets denied.
-
-The table is cached in `.calibration_cache.json`. `meta_knowledge` blends it toward
-"type-blind" rates (no idea how the sides differ). `village_assumes=defaults` makes the
-village use the rate table from *default* play, so a strategy can be tested as a surprise.
-
-**Social cues.** Every player has a persistent *demeanor*. For villagers it is
-N(0, `demeanor_noise`), so some people just look shady, to everyone, all game.
-- **Experienced players' lies are undetectable** by default (`wolf_tell=0`). Research puts human
-  lie detection at about chance.
-- **New players** (`new_players`, default 20%, and everyone knows who they are) are transparent.
-  A new wolf's demeanor shifts toward evil by `new_tell`, and a new villager's toward trustworthy.
-  They also reason less (`new_logic`).
-
-Each day a player sees demeanor + noise (`read_skill`). Observations of one target are pooled,
-and the shared demeanor is integrated out.
-
-**Acting.** With probability `logic` a villager uses full deduction. Otherwise they go on
-gut: cues, hard facts and grudges, ignoring claims and votes.
-- `herding`: chance they just join the leading wagon.
-- `coordination`: when torn between near-equal suspects, they join the biggest wagon
-  rather than split the vote.
-- `resolution` (default 0.05): the smallest difference in suspicion a person notices. Closer
-  suspects look equally suspicious, and ties break at random. Without this, imperceptibly weak
-  evidence, acted on identically by every villager, decided votes.
-- `grudge`: adds suspicion against each player who votes for them, doubled for whoever
-  starts the wagon.
-
-## Parameters
-
-`python -m werewolf --help` lists them all with defaults:
-
-- **Setup:** `players`, `wolves`, `seer`, `doctor`, `hunter`
-- **Rules:** `reveal_roles`, `first_night_kill`, `start`, `tie_rule`, `majority`, `doctor_no_repeat`
-- **Social cues:** `wolf_tell`, `wolf_tell_spread`, `demeanor_noise`, `read_skill`,
-  `new_players`, `new_tell`, `new_logic`
-- **Village reasoning:**
-  - `logic`, `trust`, `vote_reading`, `meta_knowledge`, `village_assumes`
-  - `herding`, `coordination`, `resolution`, `skill_spread`, `forget`, `grudge`
-- **Claims & sharing:**
-  - `seer_strategy`, `seer_share_rate`, `seer_whisper`, `villager_bait_claim`, `villager_fake_seer`
-  - `seer_check` (most suspicious / a neighbor / anyone) and `seer_whisper_to` (one cleared
-    player / both neighbors): the table's seer habits, which a wolf fake seer copies
-  - `threat_claim`, `role_counterclaim`, `doctor_strategy`
-  - `share_reads`, `share_info`, `last_words`
-- **Wolves.** The whole evil strategy space is covered by variables:
-  - **what to claim:** villager (do nothing), seer, doctor/hunter
-  - **when:** day 1 (`wolf_preempt_claim`, `wolf_role_preempt`), as a counter-claim
-    (`wolf_fake_claim`), or when about to be lynched (`wolf_role_claim`)
-  - **how:** publicly or privately (`wolf_private_claim`, `wolf_whisper_role`); one wolf
-    or all of them (`wolf_team_claim`)
-  - **true vs false info:**
-    - name a partner as a wolf (`wolf_seer_bus`);
-    - lie (`wolf_fake_lie`), by accusing a villager or clearing a partner (`wolf_lie_accuse`);
-    - otherwise clear a real villager.
-  - **invented whispers** (`wolf_fake_relay`); denying their own repeated whispers
-    (`wolf_deny_relay`)
-  - **kills:** `wolf_kill` (outed roles / dangerous / trusted / random); `wolf_spare_seer`
-    protects the fake seer's story (never kill anyone it called a wolf, nor a real seer whose
-    reveal would expose it)
-  - **votes:** `wolf_vote_style` (mimic a villager / vote as a pack); for packs: `bus_rate`,
-    `wolf_blend`, `wolf_vote_split`. An accused wolf always votes for their accuser, as anyone would.
-  - `wolf_logic`: execution noise; the chance each kill/vote decision is strategic rather
-    than random
-
-## Layout
-
-```
-werewolf/config.py     every parameter, its default and help text
-werewolf/roles.py      role names
-werewolf/worlds.py     the hypothesis space: every possible wolf set
-werewolf/meta.py       the village's rate table (and a first guess at it)
-werewolf/calibrate.py  measures the rate table from sample games; disk cache
-werewolf/claims.py     records of what was said: claims and repeated whispers
-werewolf/knowledge.py  public record, each player's notebook, the likelihood math
-werewolf/game.py       engine: truth, night/day loop, who hears what, behavior counts
-werewolf/village.py    good players' decisions
-werewolf/wolves.py     wolves' decisions
-werewolf/sim.py        parallel runner + stats aggregation
-werewolf/__main__.py   CLI (flags generated from Config)
-experiments.py         experiment battery -> results/RESULTS.md, results/results.json
-tests/test_sanity.py   leak and sanity checks
-```
-
-## Highlights (defaults, 500 games per cell, ±4%)
-
-Full tables are in [results/RESULTS.md](results/RESULTS.md). Read the caveats below first.
-
-- **Default game** (10p: 3 wolves, seer, doctor, 5 villagers): village wins **~50%**.
-- **Seer > doctor.**
-  - No seer: 28%.
-  - No doctor: 41%.
-  - A hunter adds a little (55%).
-- **Lie detection.** Experienced liars are undetectable, so reading people only pays off
-  through new players.
-  - With no new players, read skill does nothing (43/44/44%).
-  - With half the table new, good readers win 62%.
-- **Votes carry little information against smart wolves.**
-  - Against wolves voting like villagers, reading votes is worth +8–12 points, almost all of
-    it from wolves protecting partners until they're doomed.
-  - Against pack-voting wolves (push a villager together, almost never vote a partner), the
-    same skill is worth +17–21.
-- **Memory matters.** Village wins fall from 53% (perfect recall) to 43% at `forget=0.5`
-  and 30% at 0.8.
-- **Herding hurts** (56% -> 33%).
-- **The seer should claim on day 1** (60%), not wait for a wolf (49%), wait until threatened
-  (42%), or never claim (34%).
-- **A fake seer works only if it claims first, and only as a surprise.**
-  - **Counter-claiming** never shakes the real seer: the room's doubt stays ~0%.
-  - **Claiming first on day 1** splits the room (~45–55% doubt).
-    - Against a village that expects it, the village wins 59%.
-    - As a surprise, 34%.
-    - Naming a partner as a wolf makes the surprise version 24%.
-- **The "two whispering seers" story** (both whisper to neighbors, listeners sometimes
-  repeat them, the fake copies the seer's habits and stands by its story; normal table: role
-  reveals and vote reading on). It's close to a coin flip which "seer" dies first:
-  - **Default (20% new players):** the real seer dies first 52% of the time (38% lynched,
-    14% night-killed).
-  - **No new players:** the real seer dies first 56% of the time.
-  - The wolf bloc backing the fake pushes toward the real seer dying. Reveals proving the
-    real seer's results right push the other way.
-- **Mass claims are suicide against a village that expects them:**
-  - all wolves claiming seer: 84%;
-  - wolves inventing whispers: 83%.
-
-  As a surprise, all wolves claiming seer is roughly even (47%).
-
-## Known issues & caveats
-
-Read the results as **relative comparisons inside this model**, not predictions about real
-tables.
-
-- **No adaptation.** Each side plays fixed strategies (variables); nobody best-responds.
-  "Known" (the village's meta is measured from the same strategy) and "surprise" are the two
-  extremes, not an equilibrium.
-- **Calibration is one pass.**
-  - Behavior is measured with guessed beliefs, then used as beliefs. Behavior that depends
-    on beliefs (who villagers vote for) shifts a little once beliefs change.
-  - `tests/test_sanity.py` checks the drift stays small.
-  - Each config gets 120 sample games, smoothed toward the guess (`PRIOR` in calibrate.py).
-- **Evidence treated as independent when it isn't.** Claims, votes and cues are multiplied
-  as if independent, but votes are *caused* by beliefs built from the same claims and cues.
-- **The likelihood models are deliberately simple.**
-  - A fake result's chance of saying "wolf" depends on whether its target is a wolf, but not
-    on *who* fake seers pick.
-  - Votes are scored per vote plus wolf pairs.
-- **Some decision thresholds are hand-set:** `KNOWS_WOLF`, `COORDINATION_WINDOW`,
-  `TIE_DECIMALS`. They only shape how players *act* on beliefs, not the beliefs themselves.
-- **Defaults are tuned only to land near 50/50**, not calibrated to real games, and effects
-  interact with them.
-- **Statistics.**
-  - 500 games per cell gives ±4%. With ~150 cells, a few "findings" will be noise.
-  - Every cell uses the same seed, so cells aren't independent samples.
-- **Scaling.** Enumerating every wolf team grows combinatorially (20 players with 5 wolves is
-  15,504 teams). BotC's (demon, minions, drunk/poisoned) assignments would explode further,
-  so it will need sampling-based inference or numpy (not installable here: no pip).
-
-## Not modeled yet
-
-Roughly in order of how much they'd matter:
-
-- **Discussion dynamics:**
-  - nominations and defense speeches;
-  - persuasion, where some players are more influential (herding follows the wagon, not
-    specific people);
-  - wolves pushing a case over several days.
-- **Demeanor reacting to pressure**: accused villagers getting defensive and looking guilty.
-- **Personal trust graphs**: trusting a seer-cleared player more beyond "how likely are they good".
-- **Tunnelling**: players locking onto one suspect.
-- **Endgame awareness** (LYLO/MYLO): when one mislynch loses, real players get more careful.
-- **More roles**: witch, bodyguard, little girl, cupid/lovers, alpha wolf, minion.
-
-## Blood on the Clocktower (`botc/`)
-
-**Design knowledge:** `botc/data/notes/` - `principles.md` (index) and `user_rulings.md` (rulings and observations of
-real play); `principles.md` covers how official characters are balanced and the checks a
-new ability must pass, linked to one note per official character in `botc/data/notes/characters/` (tagged; find
-by `grep -l "tags:.*protection" botc/data/notes/characters/*.md`). The notes are summaries of the official wiki's
-strategy pages, not copies. Read the index before designing; add a note whenever a character is studied.
+Python 3.10+ and numpy (`pip install numpy`).
 
 ```bash
-python -m botc                       # 2000 games at default settings (11 players)
-python -m botc --players 7 --verbose --seed 3
-python -m botc --sweep players=5,7,9,11,13,15
-python -m tests.test_botc            # rules, reasoning, leak and regression checks (slow in full: well over 25 min)
+python -m botc                                       # 2000 games of Trouble Brewing, 11 players
+python -m botc --script sects_and_violets --runs 400 # another script, fewer games
+python -m botc --players 7 --verbose --seed 3        # play-by-play of one game
+python -m botc --sweep players=5,7,9,11,13,15        # good's win rate by player count
+python -m botc --help                                # every setting, grouped
+python -m tests.test_botc                            # rules, reasoning and leak checks (slow: well over 25 min)
 ```
 
-Same design as the werewolf simulator:
-- an engine that alone sees the truth;
-- per-player notebooks;
-- beliefs over every (demon, evil team) assignment (10 players: 360 worlds);
-- behavior rates measured from sample games (cached in `.botc_calibration_cache.json`).
+Before a run, the simulator plays sample games of the same setup to measure how each kind of player behaves, and
+caches the result (`.botc_calibration_cache.json`); `--uncalibrated` skips that.
+
+## What's here
+
+| path | what it is |
+|---|---|
+| `botc/` | the BotC simulator: engine, characters, players' reasoning, Storyteller, exact solver ([how it works](#how-the-simulator-works)) |
+| `botc/data/` | official character data, jinxes, and design notes (`notes/principles.md`: how official characters are balanced; one note per character, summarizing its wiki strategy page) |
+| `tests/` | rules, reasoning, leak and regression tests; `tests/puzzles/`: ten logic puzzles with their published answers |
+| `equilibrium.py` | which evil strategy settings the town can detect, and which pay off |
+| `llm_games/` | LLM agents playing Sects & Violets as players, with the Storyteller run by an LLM: rules sheets, harness, logs |
+| `werewolf/`, `experiments.py`, `results/` | the simpler Werewolf simulator this grew from, its experiments and results ([below](#the-werewolf-simulator)) |
+| `FINDINGS.md` | results, and what the LLM that wrote this did well and badly |
+
+## How the simulator works
+
+The design in brief:
+- **One engine sees the truth.** Everything a player says goes through it, and it delivers each thing only to the
+  players who would hear it at a real table.
+- **Each player keeps a notebook** of what it saw and heard, and its beliefs come only from that notebook.
+- **Beliefs cover every possible evil team** (at 10 players, 360 "worlds": a Demon and its Minions) and a sample of
+  whole hypothetical Grimoires, checked against each character's rules.
+- **Nobody's word is taken as true.** How much a claim, a result or a vote counts is measured: the simulator plays
+  sample games of the same setup, counts how often each kind of player does each thing, and uses those rates.
+
+**Scripts.** `--script` picks the characters in play (`SCRIPTS` in `botc/characters/__init__.py`):
 
 `--script trouble_brewing` (the default) plays with Trouble Brewing's characters,
 `--script bad_moon_rising` and `--script sects_and_violets` with those scripts' (madness simplified:
@@ -460,7 +247,8 @@ evil. They consider whole Grimoires: who is what, which Townsfolk and Outsiders 
   Undertaker's look, a Virgin's nominator) through the Grimoires, averaged within each
   alignment of the players involved (`alignment_sober`).
 
-Good's win rate with this reasoning, 200 games per count (±7%):
+Good's win rate with this reasoning, when it was added (Trouble Brewing, 200 games per count, ±7%; current
+numbers are in [FINDINGS.md](FINDINGS.md#headline-stats)):
 
 | players | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
 |---|---|---|---|---|---|---|---|
@@ -470,7 +258,7 @@ Good's win rate with this reasoning, 200 games per count (±7%):
 The real Trouble Brewing data covers 10–33 games per count. Good rises with the Outsider
 count, as in the real data (8 → 9, 10 → 11 → 12).
 
-**Design rules** (each one closes off a class of bug we've had):
+**Design rules** (each one closes off a class of bug found during development):
 - **Evidence is a keyed ledger, never a running sum.** The public record and each notebook
   store entries by key, and beliefs are recomputed from them. Hearing the same thing twice
   counts once. Evidence that depends on the claims is recomputed when the claims change.
@@ -671,7 +459,7 @@ character is one class:
   - the Recluse is never shown to evil;
   - the Storyteller never passes the Demon to a Recluse.
 
-**Good wins by player count** (defaults, 600 games each, ±4%):
+**Good wins by player count** (an earlier build, before the Grimoire reasoning; defaults, 600 games each, ±4%):
 
 | players | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -721,7 +509,7 @@ What emerges in play:
   At 13 players, good wins only 0–10% of games from 4/3, 5/4 or 6/4 (alive/evil). From 5/3 it
   wins 21%, when good is confident and nominates first, backed by ghost votes.
 
-**Day 1:** at 11 players the Demon is executed on day 1 in about 4% of games, against 9% for a
+**Day 1** (an earlier build): at 11 players the Demon is executed on day 1 in about 4% of games, against 9% for a
 blind pick. This was 7% before the Storyteller placed the Drunk and shields checked the mood.
 
 **Trouble Brewing results** (10 players, defaults at the time of measuring):
@@ -763,7 +551,8 @@ blind pick. This was 7% before the Storyteller placed the Drunk and shields chec
   players still nominate the obvious suspect first thing to hear reactions (`early_nominations`),
   and that suspect usually survives and can't be nominated again that day.
 - **Minions shield the demon** (`minion_shield`) by nominating it first thing, while nobody's
-  voting.
+  voting, so it can't be nominated again that day. Only when it costs evil nothing: at the final three, or when the
+  Minion is already essentially outed.
 - **A nominator may explain** (`explain_nomination`), which states their reads. Otherwise voters
   judge the nominee on their own beliefs.
 - **Votes are noisy** (`vote_noise`). How convincing each nomination sounds varies, shared by
@@ -837,12 +626,12 @@ players unless noted, 1,500 games each, ±2.5%):
 - which *kind* of minion to execute (worlds know alignment, not characters);
 - good players falsely claiming Slayer.
 
-**Next:**
+**Possible next steps:**
 - make Storyteller balance matter: more of its leverage after night 1;
 - the per-player notebooks are now the cost: about 350 belief updates a game, mostly from
   re-weighing every stated read by how much each listener trusts the speaker.
 
-### Exact solving (puzzles)
+## Exact solving (puzzles)
 
 `botc/solver.py` reasons like the town's hypotheses but exactly: it lists every starting Grimoire
 the claims allow (good players' claims true, a Drunk believing theirs, a Marionette believing a
@@ -853,10 +642,10 @@ holds - or its speaker was evil, the Drunk, or poisoned then (a poison ends when
 it's false under a working Vortox - every night death had a working killer, every ability used
 needed a sober holder, good players claim what they are now, and (everything having been reported)
 a Widow's ping reached a good player who said so. The answer is certain only when one Demon /
-Minion pair is left. `tests/puzzles` holds five weekly puzzles with their published answers (and
+Minion pair is left. `tests/puzzles` holds ten weekly puzzles with their published answers (and
 images); `test_puzzles` checks the answer always survives and reports which are pinned down.
 Puzzles assume the Storyteller never makes the rarest calls (a Recluse catching a starpass).
-All five puzzles are pinned down. The rule that settled "Opening Theory": while a Vortox works, a
+All ten are pinned down. The rule that settled "Opening Theory": while a Vortox works, a
 Townsfolk's information is false even if they're drunk or poisoned (only the Drunk, no Townsfolk,
 is spared) - so poisoning the Vortox itself is what makes a night's information true. And a
 Widow's ping: it goes to a good player, who always says so (unless playing for evil), so it's
@@ -992,3 +781,257 @@ change told as the player believed it (a Pit-Hag's secret Drunk, then a Golem: "
 Huntsman"); a charmed Demon dealt as any Demon when an Engineer or Pit-Hag could have remade it;
 a Pukka's victim that died unseen, brought back the same night by a Professor.
 Most generated puzzles end "several": a game says much less than a puzzle.
+
+## LLM players (`llm_games/`)
+
+`run_games.py` runs 11-player Sects & Violets games with one headless Claude Code session per seat (`claude -p`, no
+tools). Each player gets the neutral rules sheet `player_rules.md` and only what its seat would see or hear; the
+program relays messages and runs talk rounds, whispers, nominations and votes. The Storyteller is either another
+session (`--st-model`, prompted with `storyteller_rules.md`) or someone outside the program answering through a
+folder of request files (`--st-queue`). `sonnet11/` has ten games' full logs; `gameA.md` and `gameB.md` are two
+earlier 7-player games (their rules sheet is `rules.md`). What happened in them is in [FINDINGS.md](FINDINGS.md).
+
+```bash
+python llm_games/run_games.py --games 1 --out llm_games/new --workdir /tmp/llm_games   # needs the claude CLI
+```
+
+## The Werewolf simulator
+
+`werewolf/` is the simpler simulator the BotC one grew from: hidden roles, night kills, day votes, claims, whispers
+and counter-claims, with only a seer, a doctor and a hunter. It has no dependencies.
+
+```bash
+python -m werewolf                                  # 2000 games at default settings
+python -m werewolf --players 12 --wolves 3 --hunter 1 --logic 0.6
+python -m werewolf --sweep forget=0,0.5 --sweep read_skill=0.2,0.6   # grid sweep
+python -m werewolf --verbose --seed 7               # play-by-play of one game
+python -m werewolf --json --sweep trust=0,1 > out.json
+python -m werewolf --help                           # every parameter, grouped
+python experiments.py                               # experiment battery (~4.5 min) -> results/RESULTS.md
+python -m tests.test_sanity                         # leak and sanity checks (~15 s)
+```
+
+### Information flow
+
+The engine (`game.py`) is the only code that sees the truth. Everything a player says goes
+through it, and it delivers:
+
+- **Public events** go to every listener's notebook: claims, claimed results, repeated
+  whispers and the answers to them, votes, shared reads.
+  - Each listener independently **forgets** each vote, result and shared read with chance
+    `forget`.
+  - Deaths, revealed roles, and *who* claimed *what* are always remembered.
+- **Private events** go to one notebook only:
+  - the seer's results;
+  - the doctor's "I saved X, so X is good";
+  - a whisper;
+  - your own demeanor reads of others;
+  - grudges against whoever voted for you.
+
+Each good player's beliefs are computed **only from their own notebook**
+(`knowledge.py`). For every possible wolf team (a "world"), they add up the log-likelihood
+of everything they hold, then marginalise to get P(each player is a wolf). Decisions
+(`village.py`, `wolves.py`) read only the deciding player's notebook, their own role's
+private state, and what's happening in public right now. Wolves also know their partners,
+and read the room through the **public observer**: a notebook holding only public talk.
+
+**Nobody is believed outright.** The only certainties are the rules: revealed roles, your
+own role, and a revealed seer's results. Everything else is weighed by how reliable that
+kind of statement turns out to be:
+- **Seer claims** are scored by averaging over *who the real seer is*. Each claimant is a
+  wolf, a lying villager, or the real seer, each with its own claim rates and result habits.
+  Not having claimed is evidence too.
+- **A repeated whisper** ("P4 privately claimed seer to me") is the repeater's statement.
+  The named player confirms or denies it. A denial means either the repeater invented it,
+  or the named player whispered and is now lying: one of them is a wolf.
+- **Votes** are scored *in context*. Voting for your accuser, or for the room's top suspect,
+  is what anyone would do. A vote only counts as evidence as far as wolves and villagers vote
+  differently in that context.
+  - `vote_reading` is how much of that difference players perceive.
+  - Smart wolves (`wolf_vote_style=mimic`) vote like a villager reading the room. They only
+    join a wagon on a partner once the partner is doomed, so the main thing left to read is
+    that partner protection.
+- **Shared reads** are weighted by how likely the sharer is good, times `trust`.
+- **Night kills of whisperers.** Someone who privately told you they're the seer also tells you
+  who else they told. If they're killed at night, the wolves may have learned it from one of
+  those others, so the others become suspects. How strongly is measured, like every rate.
+
+**The village's model of the meta is measured, not guessed** (`calibrate.py`). Before
+running a config, the simulator plays 120 sample games of it, counts what each type of
+player actually did, and builds the village's rate table from those counts. It runs two passes:
+a quick one with guessed beliefs, then a full one with the first pass's beliefs, since
+behavior that depends on beliefs shifts once beliefs change. Examples:
+- how often a wolf counter-claims seer;
+- how often a fake seer's result calls a villager a wolf;
+- how often two wolves vote together;
+- how often a repeated whisper gets denied.
+
+The table is cached in `.calibration_cache.json`. `meta_knowledge` blends it toward
+"type-blind" rates (no idea how the sides differ). `village_assumes=defaults` makes the
+village use the rate table from *default* play, so a strategy can be tested as a surprise.
+
+**Social cues.** Every player has a persistent *demeanor*. For villagers it is
+N(0, `demeanor_noise`), so some people just look shady, to everyone, all game.
+- **Experienced players' lies are undetectable** by default (`wolf_tell=0`). Research puts human
+  lie detection at about chance.
+- **New players** (`new_players`, default 20%, and everyone knows who they are) are transparent.
+  A new wolf's demeanor shifts toward evil by `new_tell`, and a new villager's toward trustworthy.
+  They also reason less (`new_logic`).
+
+Each day a player sees demeanor + noise (`read_skill`). Observations of one target are pooled,
+and the shared demeanor is integrated out.
+
+**Acting.** With probability `logic` a villager uses full deduction. Otherwise they go on
+gut: cues, hard facts and grudges, ignoring claims and votes.
+- `herding`: chance they just join the leading wagon.
+- `coordination`: when torn between near-equal suspects, they join the biggest wagon
+  rather than split the vote.
+- `resolution` (default 0.05): the smallest difference in suspicion a person notices. Closer
+  suspects look equally suspicious, and ties break at random. Without this, imperceptibly weak
+  evidence, acted on identically by every villager, decided votes.
+- `grudge`: adds suspicion against each player who votes for them, doubled for whoever
+  starts the wagon.
+
+### Parameters
+
+`python -m werewolf --help` lists them all with defaults:
+
+- **Setup:** `players`, `wolves`, `seer`, `doctor`, `hunter`
+- **Rules:** `reveal_roles`, `first_night_kill`, `start`, `tie_rule`, `majority`, `doctor_no_repeat`
+- **Social cues:** `wolf_tell`, `wolf_tell_spread`, `demeanor_noise`, `read_skill`,
+  `new_players`, `new_tell`, `new_logic`
+- **Village reasoning:**
+  - `logic`, `trust`, `vote_reading`, `meta_knowledge`, `village_assumes`
+  - `herding`, `coordination`, `resolution`, `skill_spread`, `forget`, `grudge`
+- **Claims & sharing:**
+  - `seer_strategy`, `seer_share_rate`, `seer_whisper`, `villager_bait_claim`, `villager_fake_seer`
+  - `seer_check` (most suspicious / a neighbor / anyone) and `seer_whisper_to` (one cleared
+    player / both neighbors): the table's seer habits, which a wolf fake seer copies
+  - `threat_claim`, `role_counterclaim`, `doctor_strategy`
+  - `share_reads`, `share_info`, `last_words`
+- **Wolves.** The whole evil strategy space is covered by variables:
+  - **what to claim:** villager (do nothing), seer, doctor/hunter
+  - **when:** day 1 (`wolf_preempt_claim`, `wolf_role_preempt`), as a counter-claim
+    (`wolf_fake_claim`), or when about to be lynched (`wolf_role_claim`)
+  - **how:** publicly or privately (`wolf_private_claim`, `wolf_whisper_role`); one wolf
+    or all of them (`wolf_team_claim`)
+  - **true vs false info:**
+    - name a partner as a wolf (`wolf_seer_bus`);
+    - lie (`wolf_fake_lie`), by accusing a villager or clearing a partner (`wolf_lie_accuse`);
+    - otherwise clear a real villager.
+  - **invented whispers** (`wolf_fake_relay`); denying their own repeated whispers
+    (`wolf_deny_relay`)
+  - **kills:** `wolf_kill` (outed roles / dangerous / trusted / random); `wolf_spare_seer`
+    protects the fake seer's story (never kill anyone it called a wolf, nor a real seer whose
+    reveal would expose it)
+  - **votes:** `wolf_vote_style` (mimic a villager / vote as a pack); for packs: `bus_rate`,
+    `wolf_blend`, `wolf_vote_split`. An accused wolf always votes for their accuser, as anyone would.
+  - `wolf_logic`: execution noise; the chance each kill/vote decision is strategic rather
+    than random
+
+### Layout
+
+```
+werewolf/config.py     every parameter, its default and help text
+werewolf/roles.py      role names
+werewolf/worlds.py     the hypothesis space: every possible wolf set
+werewolf/meta.py       the village's rate table (and a first guess at it)
+werewolf/calibrate.py  measures the rate table from sample games; disk cache
+werewolf/claims.py     records of what was said: claims and repeated whispers
+werewolf/knowledge.py  public record, each player's notebook, the likelihood math
+werewolf/game.py       engine: truth, night/day loop, who hears what, behavior counts
+werewolf/village.py    good players' decisions
+werewolf/wolves.py     wolves' decisions
+werewolf/sim.py        parallel runner + stats aggregation
+werewolf/__main__.py   CLI (flags generated from Config)
+experiments.py         experiment battery -> results/RESULTS.md, results/results.json
+tests/test_sanity.py   leak and sanity checks
+```
+
+### Highlights (defaults, 500 games per cell, ±4%)
+
+Full tables are in [results/RESULTS.md](results/RESULTS.md). Read the caveats below first.
+
+- **Default game** (10p: 3 wolves, seer, doctor, 5 villagers): village wins **~50%**.
+- **Seer > doctor.**
+  - No seer: 28%.
+  - No doctor: 41%.
+  - A hunter adds a little (55%).
+- **Lie detection.** Experienced liars are undetectable, so reading people only pays off
+  through new players.
+  - With no new players, read skill does nothing (43/44/44%).
+  - With half the table new, good readers win 62%.
+- **Votes carry little information against smart wolves.**
+  - Against wolves voting like villagers, reading votes is worth +8–12 points, almost all of
+    it from wolves protecting partners until they're doomed.
+  - Against pack-voting wolves (push a villager together, almost never vote a partner), the
+    same skill is worth +17–21.
+- **Memory matters.** Village wins fall from 53% (perfect recall) to 43% at `forget=0.5`
+  and 30% at 0.8.
+- **Herding hurts** (56% -> 33%).
+- **The seer should claim on day 1** (60%), not wait for a wolf (49%), wait until threatened
+  (42%), or never claim (34%).
+- **A fake seer works only if it claims first, and only as a surprise.**
+  - **Counter-claiming** never shakes the real seer: the room's doubt stays ~0%.
+  - **Claiming first on day 1** splits the room (~45–55% doubt).
+    - Against a village that expects it, the village wins 59%.
+    - As a surprise, 34%.
+    - Naming a partner as a wolf makes the surprise version 24%.
+- **The "two whispering seers" story** (both whisper to neighbors, listeners sometimes
+  repeat them, the fake copies the seer's habits and stands by its story; normal table: role
+  reveals and vote reading on). It's close to a coin flip which "seer" dies first:
+  - **Default (20% new players):** the real seer dies first 52% of the time (38% lynched,
+    14% night-killed).
+  - **No new players:** the real seer dies first 56% of the time.
+  - The wolf bloc backing the fake pushes toward the real seer dying. Reveals proving the
+    real seer's results right push the other way.
+- **Mass claims are suicide against a village that expects them:**
+  - all wolves claiming seer: 84%;
+  - wolves inventing whispers: 83%.
+
+  As a surprise, all wolves claiming seer is roughly even (47%).
+
+### Known issues & caveats
+
+Read the results as **relative comparisons inside this model**, not predictions about real
+tables.
+
+- **No adaptation.** Each side plays fixed strategies (variables); nobody best-responds.
+  "Known" (the village's meta is measured from the same strategy) and "surprise" are the two
+  extremes, not an equilibrium.
+- **Calibration is one pass.**
+  - Behavior is measured with guessed beliefs, then used as beliefs. Behavior that depends
+    on beliefs (who villagers vote for) shifts a little once beliefs change.
+  - `tests/test_sanity.py` checks the drift stays small.
+  - Each config gets 120 sample games, smoothed toward the guess (`PRIOR` in calibrate.py).
+- **Evidence treated as independent when it isn't.** Claims, votes and cues are multiplied
+  as if independent, but votes are *caused* by beliefs built from the same claims and cues.
+- **The likelihood models are deliberately simple.**
+  - A fake result's chance of saying "wolf" depends on whether its target is a wolf, but not
+    on *who* fake seers pick.
+  - Votes are scored per vote plus wolf pairs.
+- **Some decision thresholds are hand-set:** `KNOWS_WOLF`, `COORDINATION_WINDOW`,
+  `TIE_DECIMALS`. They only shape how players *act* on beliefs, not the beliefs themselves.
+- **Defaults are tuned only to land near 50/50**, not calibrated to real games, and effects
+  interact with them.
+- **Statistics.**
+  - 500 games per cell gives ±4%. With ~150 cells, a few "findings" will be noise.
+  - Every cell uses the same seed, so cells aren't independent samples.
+- **Scaling.** Enumerating every wolf team grows combinatorially (20 players with 5 wolves is
+  15,504 teams). BotC's (demon, minions, drunk/poisoned) assignments would explode further,
+  so the BotC simulator uses numpy and samples Grimoires instead of listing them.
+
+### Not modeled yet
+
+Roughly in order of how much they'd matter:
+
+- **Discussion dynamics:**
+  - nominations and defense speeches;
+  - persuasion, where some players are more influential (herding follows the wagon, not
+    specific people);
+  - wolves pushing a case over several days.
+- **Demeanor reacting to pressure**: accused villagers getting defensive and looking guilty.
+- **Personal trust graphs**: trusting a seer-cleared player more beyond "how likely are they good".
+- **Tunnelling**: players locking onto one suspect.
+- **Endgame awareness** (LYLO/MYLO): when one mislynch loses, real players get more careful.
+- **More roles**: witch, bodyguard, little girl, cupid/lovers, alpha wolf, minion.

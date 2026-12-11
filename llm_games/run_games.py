@@ -3,7 +3,8 @@
 Each player and the Storyteller is a headless Claude Code session (`claude -p`, no tools, no settings, no CLAUDE.md),
 resumed turn after turn, so its own conversation is its memory. Players get the rules sheet (player_rules.md) and
 only what their seat would see or hear. The Storyteller (storyteller_rules.md) keeps the Grimoire and decides
-everything the rules leave to it. This program only relays messages and runs the mechanics of the day: talk rounds,
+everything the rules leave to it; or, with --st-queue, the Storyteller is outside this program and answers
+through files (QueueStoryteller). This program only relays messages and runs the mechanics of the day: talk rounds,
 whispers, nominations, voting and vote counts.
 
     python llm_games/run_games.py --games 10 --out llm_games/sonnet11 --workdir /some/scratch/dir
