@@ -173,8 +173,8 @@ class Config:
     demon_kill: str = _f("dangerous", "who the demon kills: the good player most onto the demon, the most "
                                       "trusted, or random", ["dangerous", "trusted", "random"], group="evil")
     minion_shield: float = _f(0.25, "chance per day a minion nominates the demon first thing, while nobody's "
-                                   "voting yet, so the demon can't be nominated again that day (only if the "
-                                   "room finds the demon at least averagely suspicious)", group="evil")
+                                   "voting yet, so the demon can't be nominated again that day (only at the final "
+                                   "three, or by a minion the town would execute anyway)", group="evil")
     evil_info_bluff: float = _f(0.6, "chance an evil player bluffs an information character (and invents "
                                      "results) rather than a quiet one", group="evil")
     evil_defend: float = _f(0.5, "chance a minion's fake result defends the Demon (a Fortune Teller 'no' on it, "

@@ -197,7 +197,10 @@ class EvilPlay:
         """An evil player who rushes a nomination first thing today, before the town has had time
         to think, or None: a minion nominating the Demon (once it fails, the Demon can't be
         nominated again today) - or, in the endgame, the Demon nominating its minion, playing
-        the obvious minion shielding its "Demon". Sets shield_target."""
+        the obvious minion shielding its "Demon". Only when it costs evil nothing: at the final
+        three, or when the minion is essentially outed already (the good votes alone would
+        execute it) - otherwise the shield just tells the town where to look. Sets
+        shield_target."""
         if not self.knows_team or len(self.alive) < 3:
             return None  # (at the final three too: a failed nomination of the Demon protects it all day)
         # each living Minion and the Demon it believes in (a charmed-away Demon's Minions don't know)
@@ -206,11 +209,10 @@ class EvilPlay:
         if not pairs or self.rng.random() >= self.cfg.minion_shield:
             return None
         m, demon = self.rng.choice(pairs)
-        p_demon = self.room.beliefs()[0]
-        if p_demon[demon] < sum(p_demon[x] for x in self.alive) / len(self.alive):
-            return None  # nobody's looking at the demon: no need
         self.day_left = 1.0  # the shield goes first thing, when the bar is highest
         threshold = math.ceil(len(self.alive) / 2)
+        if len(self.alive) > 3 and self.forecast(demon, m, 0, [], self.teammates(m), appeal=None) < threshold:
+            return None  # the minion still passes for good: shielding would out it (and point at the demon)
         if self.forecast(m, demon, 0, [], self.teammates(m), appeal=None) >= threshold - 1:
             return None  # the town might well take it: a shield would get the demon killed
         if len(self.alive) <= 4 and self.rng.random() < 0.5 and m in self.teammates(demon):

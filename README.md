@@ -7,7 +7,7 @@ the same bones (hidden roles, night kills, day votes, claims, whispers, counter-
 
 The code was written by an LLM (Claude), steered by an experienced player: [FINDINGS.md](FINDINGS.md) reports how the
 simulated games compare with real tables, what the LLM understood and misunderstood about the game, and how LLM
-agents played two games of Sects & Violets on their own (logs in [llm_games/](llm_games/)).
+agents played twelve games of Sects & Violets on their own (logs in [llm_games/](llm_games/)).
 
 Python 3.10+. The werewolf simulator has no dependencies; the BotC one needs numpy
 (`sudo apt install python3-numpy`).

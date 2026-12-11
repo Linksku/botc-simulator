@@ -14,7 +14,7 @@ from dataclasses import asdict
 
 from .meta import guess_rates
 
-CACHE_VERSION = 128
+CACHE_VERSION = 130
 CACHE_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".botc_calibration_cache.json")
 FIRST_PASS = 100  # quick first pass with guessed beliefs
 GAMES = 150       # each damped pass
