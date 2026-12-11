@@ -1,0 +1,13 @@
+# local material, not part of the repository: private characters, tests and notes
+local/
+
+# caches (rebuilt on demand)
+__pycache__/
+*.pyc
+.calibration_cache.json
+.botc_calibration_cache.json
+.botc_calibration_cache.json.*.tmp
+
+# drafts of write-ups made from the results
+results/twitter_post.*
+results/charts/
