@@ -39,9 +39,9 @@ Good's win rate, 11 players, 400 games per script (± one standard error):
 
 | Script | Good wins | Executions that hit the Demon |
 |---|---|---|
-| Trouble Brewing | 61.5% ± 2.4 | 14.4% |
-| Sects & Violets | 58.2% ± 2.5 | 15.5% |
-| Bad Moon Rising | 54.2% ± 2.5 | 18.5% |
+| Trouble Brewing | 62.3% ± 2.4 | 14.4% |
+| Sects & Violets | 58.8% ± 2.5 | 14.9% |
+| Bad Moon Rising | 50.2% ± 2.5 | 17.8% |
 | No abilities at all | 52.8% ± 2.5 | 14.6% |
 
 Real tables run close to 50%. [FINDINGS.md](FINDINGS.md) has how each script's games end, policy experiments (what

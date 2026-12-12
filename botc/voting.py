@@ -28,7 +28,7 @@ class _Day:
         self.executed_now = None    # executed by an ability on nomination: the day's nominations end
         self.late = set()           # nominated at the last moment with nobody on the block
         self.last_open, self.waiting = False, set()
-        self.shield = self.test = self.prove = None
+        self.shield = self.test = self.prove = self.shielded = None
 
 
 class Voting:
@@ -131,6 +131,7 @@ class Voting:
         """Whom p nominates now: a Minion's shield target, a tested claimant - or their own choice."""
         if p == d.shield:
             t, d.shield = self.shield_target, None
+            d.shielded = t
             self.stats["shields"] += 1
             self.log(f"  (shield) {self.name(p)} rushes a nomination of {self.name(t)}")
             return t
@@ -236,7 +237,7 @@ class Voting:
             self.stats["first_nominee_survived"].append(noms[0][1] != executed)
         if executed is not None and len(noms) >= 2 and executed in d.executed_at:
             self.stats["executed_position"].append(d.executed_at[executed] / (len(noms) - 1))
-        if any(p in self.minions and t == self.demon for p, t in noms[:1]) and executed != self.demon:
+        if d.shielded is not None and executed != d.shielded:  # (a shield's day only)
             self.stats["shields_saved"] += 1
         for p, t, why in d.explained:
             if p not in self.evil:

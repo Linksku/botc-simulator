@@ -55,9 +55,9 @@ The simulator, current code: 11 players, calibrated rates, 400 games per script 
 
 | Script | Good wins | Days per game | Executions that hit the Demon | How evil won, most often |
 |---|---|---|---|---|
-| Trouble Brewing | 61.5% ± 2.4 | 4.6 | 14.4% | two players left (93), no good player left (37), Saint executed (24) |
-| Sects & Violets | 58.2% ± 2.5 | 4.0 | 15.5% | two players left (73), Vortox day without an execution (37), Klutz (24), Evil Twin (21) |
-| Bad Moon Rising | 54.2% ± 2.5 | 4.9 | 18.5% | two players left (118), no good player left (51), Mastermind (14) |
+| Trouble Brewing | 62.3% ± 2.4 | 4.6 | 14.4% | two players left (90), no good player left (32), Saint executed (29) |
+| Sects & Violets | 58.8% ± 2.5 | 4.1 | 14.9% | two players left (82), Vortox day without an execution (29), Evil Twin (24), Klutz (22) |
+| Bad Moon Rising | 50.2% ± 2.5 | 4.9 | 17.8% | two players left (110), no good player left (66), Mastermind (23) |
 | No abilities at all | 52.8% ± 2.5 | 3.9 | 14.6% | no good player left (109), two players left (80) |
 
 Evil won the rest (no draws). Reproduce a row with
@@ -142,7 +142,7 @@ policy changed. Only the first two differences are larger than twice their stand
 - **Failed:** its likelihood model had probabilities above 1. Two lie formulas could exceed 1, so "they're the
   Drunk" could look likelier than "honest and right". This surfaced only through the puzzles.
 - **Failed:** in Bad Moon Rising the simulated town's executions find the Demon barely more often than random
-  (18.5% of executions, against about 15%). Humans play that script on reads the engine has no way to make. An
+  (17.8% of executions, against about 15%). Humans play that script on reads the engine has no way to make. An
   ablation showed how much: without its Grimoire reasoning, the town's other reading (claims, votes, demeanor) won
   17%, worse than a town executing at random (26%). In Trouble Brewing the same reading beat random, 56% to 46%.
 
@@ -540,7 +540,7 @@ The model also couldn't run the game. Its errors changed results, and every one 
 - Real-table figures are one group's records; per player count, samples are small.
 - The LLM-player games are twelve, judged against expert play by reviewers that are themselves LLMs; an experienced
   player would likely find more errors, not fewer.
-- Several known issues are listed in the README. A leak found while writing this was fixed: with no information at
+- Known simplifications are listed in [docs/botc.md](docs/botc.md). A leak found while writing this was fixed: with no information at
   all, the town's first execution hit the Demon 12.9% of the time against a 9.1% chance rate. The cause: Minions
   "shielded" the Demon by nominating it first even when nobody suspected it, and the town sometimes took that
   nomination (29% of day-1 shields ended with the Demon executed, against 3% without one). Now a Minion shields only
