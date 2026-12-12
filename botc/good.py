@@ -17,11 +17,20 @@ class GoodPlay:
         s = self.claim_adjust(s, p_evil)
         # yesterday's survivor of an execution, unless surely good: again - a Devil's Advocate can't
         # cover them twice running, a Fool's spent; dying, or not, tells the town
+        # - once: surviving twice shows a protection that holds (a Tea Lady's, a Sailor's), and each
+        # survival after the first makes them a worse execution
         top = max(s)
+        survived = {}
         for st in self.record._facts.values():
-            x = st.args[0] if st.kind == "Survived Execution" and st.args else None
-            if x is not None and st.window == self.day - 1 and x in self.alive and p_evil[x] > 0.1:
+            if st.kind == "Survived Execution" and st.args:
+                survived.setdefault(st.args[0], []).append(st.window)
+        for x, days in survived.items():
+            if x not in self.alive:
+                continue
+            if len(days) == 1 and days[0] == self.day - 1 and p_evil[x] > 0.1:
                 s[x] = max(s[x], 0.8 * top)
+            elif len(days) > 1:
+                s[x] *= 0.2 ** (len(days) - 1)
         last = self.state.get("last_executed")
         if last and last[0] == self.day - 1 and last[1] not in self.alive \
                 and any(c.extra_day or c.seems_to_die for c in self.script):

@@ -289,9 +289,17 @@ class Voting:
             last = self.state.get("last_executed")
             # (not only after a quiet night: a Demon that seemed to die keeps killing - the Grimoires
             # say when a dead player is the likeliest Demon; yesterday's executee on a Mastermind's day, too)
+            # (a gamble that spends the day, so only on one more likely than not the Demon, and at most
+            # twice a game, a Mastermind's day included: a dead player executed with the game going on
+            # shows the town's reading of the dead was wrong - it doesn't go down the list of the dead.
+            # No gamble when no living player can be the Demon)
+            tries = self.state.get("dead_executed", 0) + self.state.get("mastermind_tried", 0)
+            forced = max(p_demon[x] for x in self.alive) < 0.01
             cands += [t for t in range(self.n) if t not in self.alive and t not in nominated
-                      and (p_demon[t] >= max([0.3] + [p_demon[x] for x in self.alive])
-                           or (last == (self.day - 1, t) and p_demon[t] >= 0.05))]  # (scored: good.after_demon_execution)
+                      and (forced and p_demon[t] >= 0.05
+                           or tries < 2 and p_demon[t] >= max([0.5] + [p_demon[x] for x in self.alive])
+                           or tries < 2 and last == (self.day - 1, t) and not self.state.get("mastermind_tried")
+                           and p_demon[t] >= 0.05)]  # (scored: good.after_demon_execution)
         if not self.plays_evil(p) and self.survivor_unkillable():
             survived = {st.args[0] for st in self.record._facts.values() if st.kind == "Survived Execution"}
             cands = [t for t in cands if t not in survived]

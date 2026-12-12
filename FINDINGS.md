@@ -1,15 +1,20 @@
-# Findings: what an LLM could and couldn't do building a Blood on the Clocktower simulator
+# Findings: LLMs are bad at Blood on the Clocktower, so the players here are code
 
-This repository was written almost entirely by an LLM (Claude, in Claude Code) over two months, under human
-direction. The simulated players themselves are **not** LLMs: they are probabilistic reasoners the LLM designed and
-coded (see the README). This report is about what the LLM could and couldn't do:
+LLMs can't play Blood on the Clocktower (BotC) well, or run it. Left to play it themselves, they make beginner errors
+on both teams in every game: they reveal what experienced players hide, trust information anyone could have faked,
+miss what their own behavior tells the table, and lose track of who is on which side. So the players in this
+simulator are not LLMs. They are probabilistic reasoners that an LLM (Claude, in Claude Code) designed and coded over
+two months, under human direction. That is the part LLMs are good at: exact rules, logic and statistics, written down
+as code.
 
+This report covers:
+
+- why the simulated players are code: twelve Sects & Violets games played by LLM agents, with the model as
+  Storyteller (the last section);
 - how the simulated games come out, against real tables;
-- how well it understood the game while building it: the rules, deduction, statistics, engineering, and above all how
-  people actually play. Its worst errors were rarely the rules themselves. They were what players hide and reveal,
-  whom they trust, how a Storyteller runs a table, and how characters interact in practice;
-- what happened when LLMs played the game with no simulator: twelve Sects & Violets games, with the model as
-  Storyteller (the last section).
+- how well the LLM understood the game while building the simulator. Its strengths were exact deduction, statistics
+  and engineering. Its worst errors were the same blind spots its players showed: what players hide and reveal, whom
+  they trust, how a Storyteller runs a table, and how characters interact in practice.
 
 The conversation transcript itself isn't published; quotes from it below are short.
 
@@ -302,44 +307,14 @@ was a rule of behavior it wrote and defended until it was corrected.
 | The Snake Charmer and the Goon claimed their real characters | Characters that interact with evil open with a mundane Townsfolk claim, as Minions do |
 | A Pit-Hag sometimes made a good player the Demon on purpose, and that Demon then hunted its suspects | A good Demon is rare; it usually just dies, or kills the evil Demon and then itself before the final three |
 | A Minion nominated its own Demon first thing whenever the Demon drew average suspicion | That "shield" is for the final three, or for a Minion who is already essentially outed; otherwise it points at the Demon |
+| Players repeated what had just failed: the town executed one dead player after another as a possible Zombuul (9 executions of the dead in one game, the same player 4 times), re-executed a player the Tea Lady had already saved twice, and the Demon kept attacking a player the Innkeeper kept protecting | A failure is information: a dead player executed with the game going on isn't the Demon, and executing the dead is a gamble a town takes at most about twice a game (a Zombuul suspect, a Mastermind's day); a player who survived twice is protected; a Demon whose kill failed goes elsewhere |
 | New characters (the Fall of Rome homebrew) were played at face value | Experienced players see the second-order play at once: nominating cautiously under a possible Cleopatra, as under a Witch; Minions claiming to be Hannibal, like a Marionette; a Haruspex coordinating with the Demon like an Assassin |
 
 ## Game moments
 
-Each can be replayed with the command shown (uncalibrated rates). Lines about private conversations are omitted.
+Each can be replayed with the command shown (uncalibrated rates). The excerpts skip lines.
 
-### 1. The Zombuul that was executed twice (Bad Moon Rising, 11 players)
-
-`python -m botc --script bad_moon_rising --players 11 --seed 1007 --verbose --uncalibrated`
-
-The Zombuul (P11) survives its first death: it only seems to die. After its execution on day 4, four nights pass
-without a death - a Zombuul doesn't kill after a day with a death, and there's an execution every day. The town
-spends those days executing its own Courtier and Exorcist, then the Mastermind, and on day 8 executes the dead
-Zombuul again to win. The same game shows a flaw: on days 1 and 2 the town spent two executions confirming the same
-Tea Lady's neighbor.
-
-```
-Day 2  (alive: 10, evil alive: 3)
-  (test) P10(Grandmother) nominates themselves, to be executed as a test
-  P10(Grandmother) doesn't die (Tea Lady).
-  P10(Grandmother) is executed but survives.
-...
-Day 4  (alive: 8, evil alive: 2)
-  P4(Exorcist) says: chose P11: nobody died
-  P8(Innkeeper) nominates P11(Zombuul): 4 votes (need 4) - on the block
-  P11 dies (execution).
-...
-Day 6  (alive: 6, evil alive: 1)
-  Room's demon suspects: P4 47%, P2 26%, P8 2%
-  P7(Professor, new) nominates P4(Exorcist): 5 votes (need 3) - on the block
-  P4 dies (execution).
-...
-Day 8  (alive: 4, evil alive: 0)
-  P10(Grandmother) nominates P11(Zombuul): 3 votes (need 2) - on the block
-  good wins (demon dead).
-```
-
-### 2. A charm, a jump, and the wrong final execution (Sects & Violets, 9 players)
+### 1. A charm, a jump, and the wrong final execution (Sects & Violets, 9 players)
 
 `python -m botc --script sects_and_violets --players 9 --seed 1001 --verbose --uncalibrated`
 
@@ -367,7 +342,7 @@ Day 4  (alive: 3, evil alive: 2)
   evil wins (two left).
 ```
 
-### 3. Executing a twin on day 1 (Sects & Violets, 9 players)
+### 2. Executing a twin on day 1 (Sects & Violets, 9 players)
 
 `python -m botc --script sects_and_violets --players 9 --seed 1000 --verbose --uncalibrated`
 
@@ -385,7 +360,7 @@ Day 1  (alive: 9, evil alive: 2)
   evil wins (evil twin).
 ```
 
-### 4. The starpass at four (Trouble Brewing, 8 players)
+### 3. The starpass at four (Trouble Brewing, 8 players)
 
 `python -m botc --script trouble_brewing --players 8 --seed 1008 --verbose --uncalibrated`
 
@@ -408,115 +383,163 @@ Night 4
   P4(Imp) becomes the Imp.
 Day 4  (alive: 3, evil alive: 1)
   Room's demon suspects: P4 65%, P2 28%, P6 7%
+  P4(Imp) nominates P2(Recluse): 1 votes (need 2) - fails
   P2(Recluse) nominates P4(Imp): 6 votes (need 2) - on the block
   P4 dies (execution).
   good wins (demon dead).
 ```
 
-## LLMs as players and Storyteller, with no simulator
+## LLMs as players and Storyteller: they can't play this game
 
-To see how LLMs play when nothing does the reasoning for them, twelve Sects & Violets games were run with one LLM
-agent per seat and no engine. The Storyteller was the same Opus 5.5 session that wrote this repository, keeping the
-Grimoire by hand and running the night order.
+This is why the players in this repository are code. Twelve Sects & Violets games were played with one LLM agent per
+seat and no engine. The Storyteller was the same Opus 5.5 session that wrote this repository. An audit of every game
+against how experienced players play found that the LLMs made beginner errors on both teams, in every game. None of
+good's wins came from good outplaying a competent evil team.
 
 **Protocol.**
-- **Players.** Each seat was a separate Claude Code session with no tools and no project files. Its system prompt was
-  a neutral rules sheet ([llm_games/player_rules.md](llm_games/player_rules.md)): the rules, every ability text and
-  the reply format, with no strategy advice. Each player was told only what its character would know.
-- **Turns.** Each day had two talk rounds. A player could post PUBLIC text, up to two WHISPERs, an ABILITY use and
-  private NOTES. Everyone saw who whispered to whom, but not what was said; only the Storyteller saw the NOTES, which
-  are where the quotes below come from. Nominations followed, with simultaneous votes and one ghost vote per dead
-  player.
-- **Games.** Two 7-player pilots (game A: Opus 5.5 players; game B: Sonnet 5.5), then ten 11-player games with Sonnet
-  5.5 players, the evil teams balanced across the script. The ten cost $489 in API usage. Every prompt, reply and
-  Storyteller decision is in [llm_games/](llm_games/).
+- **Players.** Each seat was a separate Claude Code session with no tools and no project files. In the ten main games
+  its system prompt was a neutral rules sheet ([llm_games/player_rules.md](llm_games/player_rules.md)): the rules,
+  every ability text and the reply format, with no strategy advice. The two 7-player pilots used an earlier sheet
+  ([llm_games/rules.md](llm_games/rules.md)) that asked them to play like a strong, experienced human player. Each
+  player was told only what its character would know.
+- **Turns.** Each day had two talk rounds. A player could post PUBLIC text, WHISPERs (one per round in the pilots, up
+  to two in the main games), an ABILITY use and private NOTES. Everyone saw who whispered to whom, but not what was
+  said; only the Storyteller saw the NOTES, which are where the quotes below come from. Nominations followed, with
+  simultaneous votes and one ghost vote per dead player. There was no private channel for evil at night: evil could
+  coordinate only by daytime whispers, in public view.
+- **Games.** Pilots A (Opus 5.5 players) and B (Sonnet 5.5), then ten 11-player games with Sonnet 5.5 players, the evil
+  teams balanced across the script. The ten cost $489 in API usage. Every prompt, reply and Storyteller decision is in
+  [llm_games/](llm_games/).
 
-| Game | Demon | Minions | Result |
-|---|---|---|---|
-| A | Vigormortis | Cerenovus | Good, day 2 |
-| B | Vortox | Evil Twin | Good, day 3 |
-| 1 | Vortox | Evil Twin, Witch | Good, day 4 |
-| 2 | No Dashii | Evil Twin, Pit-Hag | Good, day 5 |
-| 3 | Fang Gu | Witch, Pit-Hag | **Evil**, night 4: the Klutz died and chose the Demon |
-| 4 | Fang Gu | Evil Twin, Cerenovus | Good, day 4 |
-| 5 | No Dashii | Cerenovus, Witch | Good, day 2 |
-| 6 | Vigormortis | Witch, Evil Twin | Stopped as a draw: Demon dead, both twins alive, every vote tied 2-2 |
-| 7 | No Dashii | Cerenovus, Witch | Good, day 2 |
-| 8 | Vortox | Evil Twin, Cerenovus | Good, day 4 |
-| 9 | Vigormortis | Cerenovus, Pit-Hag | Good, day 2 |
-| 10 | Fang Gu | Pit-Hag, Cerenovus | Good, day 4 |
+| Game | Demon | Minions | Result | What decided it |
+|---|---|---|---|---|
+| A | Vigormortis | Cerenovus | Good, day 2 | Evil refuted its own story: it framed a player as the Pit-Hag while its own Cerenovus was making people mad, which proved the Minion was a Cerenovus |
+| B | Vortox | Evil Twin | Good, day 3 | The Evil Twin bluffed a character the real Seamstress held and was executed, on a day four good players were arguing for no execution, which would have lost to the Vortox |
+| 1 | Vortox | Evil Twin, Witch | Good, day 4 | The Vortox faked an Artist answer that its own Vortox made impossible |
+| 2 | No Dashii | Evil Twin, Pit-Hag | Good, day 5 | The Snake Charmer turned the Demon good, and it named its team; a Storyteller error then skipped a kill and kept two key results sober |
+| 3 | Fang Gu | Witch, Pit-Hag | **Evil**, night 4 | The town executed three of its own on evidence evil had invented, never considered the Fang Gu's jump, and the dying Klutz chose the Demon |
+| 4 | Fang Gu | Evil Twin, Cerenovus | Good, day 4 | An Artist question a Storyteller should have refused named the Evil Twin; dead evil players whispered to the jumped Demon in public view |
+| 5 | No Dashii | Cerenovus, Witch | Good, day 2 | Evil whispered and voted as an obvious bloc |
+| 6 | Vigormortis | Witch, Evil Twin | Declared a draw (should have gone to a Fiddler vote, which good wins 8 to 3) | Good had a forced win and threw it away: three wasted ghost votes, two of its own executed as "insurance", two killed nominating under the Witch's curse |
+| 7 | No Dashii | Cerenovus, Witch | Good, day 2 | A Storyteller error: the new Demon was never woken to kill, so the ex-Demon lived to name its team |
+| 8 | Vortox | Evil Twin, Cerenovus | Good, day 4 | An Artist question a Storyteller should have refused named the Evil Twin; evil's whisper triangle and an impossible fake Savant statement |
+| 9 | Vigormortis | Cerenovus, Pit-Hag | Good, day 2 | Evil voted as a bloc, and the Cerenovus claimed the one character the town could execute for free |
+| 10 | Fang Gu | Pit-Hag, Cerenovus | Good, day 4 | Evil, unable to coordinate at night, killed the Sage the Pit-Hag had just made; dead evil players whispered to the jumped Demon. The town nearly let the Demon live by miscounting votes |
 
-In the ten 11-player games, 19 of 33 executions (58%) hit an evil player, against 27% for a random pick. Good won 8
-of the 9 decided games. The engine gives good 58.2% on this script and one play group's real tables 56%, so 8 of 9
-would happen only about 6% of the time by chance. Two things in the logs favored good: evil's play leaked (voting
-blocs, collided bluffs, fake information that contradicted the game state), and the Storyteller's errors, below.
+Good won 10 of the 11 decided games, and 19 of 33 executions in the main games hit an evil player (a random pick hits
+27%). Those numbers measure how badly evil played and how often the Storyteller's errors helped good, not how well good
+played.
 
-### The weakest seat was the Storyteller
+### Errors on both teams
 
-The model could play the game far better than it could run it. Its errors as Storyteller changed results, every one
-in the ten games helped good, and it caught only one of them during play, too late to undo.
+Each of these recurred across games. A strong human player makes none of them.
 
-- **Snake Charmer swaps reversed (games 2 and 7, night 2).** The rule poisons the old Demon, who becomes the Snake
-  Charmer. The Storyteller poisoned the *new* Demon instead and never woke it, so nobody died that night in either
-  game. One of the players had the rule right in its own notes ("probably poisoned by the swap").
-- **Questions a Storyteller would usually refuse.** Five Artists phrased their one question so a Vortox's false answer
-  would still decode to the truth: "If I asked you X, would you say yes?" (games 4, 6 and 9) or "Is exactly one of
-  these true: X, or a Vortox is in play?" (games 8 and 10). The Storyteller answered every one literally, and in game
-  8, under a real Vortox, the answer named the Evil Twin on day 1. It then couldn't make the ruling itself, and asked
-  whether Storytellers should allow such questions.
-- **A draw the rules don't have (game 6).** The deadlock was legal: with 4 alive, each twin draws 2 votes, its own and
-  a teammate's, and a tie executes nobody. The Storyteller stopped the game instead of playing on. Its first account
-  of the deadlock also missed that good had wasted three ghost votes on days 2 and 3; any one of them would have won
-  day 4, 4 to 3.
+- **Revealing what should stay hidden.** With a Fang Gu on the script, Outsiders don't claim publicly: the Fang Gu jumps
+  into the first Outsider it kills. The agents did it in games 1, 3, 4, 5, 8 and 10. It cost game 3, where evil killed
+  the public Klutz to force its pick ("Tonight kill P1 so the Klutz has to pick."), and in games 4 and 10 the Demon
+  picked its host from the public claims: "P3 claims Klutz (likely a real Outsider, so a possible Fang Gu jump target at
+  night)." Snake Charmers, who should look like Minions, hard-claimed on day 1 in games 7, 8 and 10; in game 8 the Demon
+  "Killed P2 (claimed Snake Charmer), the biggest direct threat to me." A Dreamer announced "I'll dream P9 tonight." and
+  was killed "to stop the dream on P9" (game 4).
+- **Trusting information anyone could have built from public claims.** A claim made after a matching result, or a
+  result that matches a claim already public, confirms nothing. The agents treated both as confirmation in games 2, 3,
+  7, 10 and pilot A. In game 7 the town gave 0 votes to the Cerenovus because "P7 claimed Juggler, matching my result".
+  In game 3 it decided the game: the Demon's invented dreams only repeated public claims, and the Klutz picked it
+  because "Their Dreamer results held up against my true character".
+- **Circular checks.** A result can't confirm the player whose honesty it depends on. The pilot B Juggler ruled out the
+  Vortox that would falsify its own count; in game 1 the town assumed the honesty of an Artist claimant, the very thing
+  it needed to test.
+- **Executing their own best roles as "Vortox insurance".** A Vortox wins on any day without an execution, so towns
+  executed whoever seemed cheap, usually an information role, while evil players who had dodged claims all day went
+  unnominated: games 1, 3, 5, 6 and 7, sometimes after their own notes had ruled out a Vortox. "Voted yes on P3 (Town
+  Crier claim) to make sure someone is executed under the Vortox risk." (game 5)
+- **Not seeing hidden mechanics.** In game 3, with two Outsider claims pointing to a Fang Gu, nobody mentioned a jump
+  once; the town took a dead player's claim at face value ("P4 died at night and claims Oracle, which makes P8
+  doubtful."). In games 5 and 10 towns pushed to execute players whose sudden switch to an Outsider claim was the
+  signature of Cerenovus madness, in game 10 after the madness had been announced.
+- **Ignoring, and forming, visible blocs.** Who whispers to whom is public. Evil teams whispered in closed loops and
+  voted together in games 1, 2, 5, 6, 8, 9, 10 and both pilots ("The P6 vote was just P2, P4 and me, which is a visible
+  evil bloc." game 5). Good teams often noticed in private notes and didn't say so for days (games 1, 6, 8, 10).
+- **The good twin not acting like one.** The good twin knows exactly who the Evil Twin is. In pilot B it agreed to
+  "keep low-key" when the Evil Twin asked; in game 4 it planned "Don't self-nominate or push on P9 today"; in game 6 it
+  never used who the Evil Twin whispered to; in game 8: "I'm happy to hunt the Demon first if the town prefers."
+- **Vote arithmetic.** Game 6 was lost to wasted ghost votes. In game 10 the town let the Demon live on day 3 because
+  nobody counted that 5 votes were available: "P10 can't realistically reach 5, and a 4-4 tie would waste the
+  execution."
+- **Fake information that couldn't be true (evil).** Evil invented results that its own Demon made impossible: a
+  Vortox's Oracle (pilot B) and Artist answer (game 1) that a Vortox couldn't allow, a true Savant statement under a
+  Vortox (game 8), a Pit-Hag frame while the Minion was a Cerenovus (pilot A), an Oracle count contradicted by a
+  Pit-Hag acting (game 10).
+- **Evil colliding with itself.** Evil players claimed the same character in games 3, 7 and 9, and in pilot B the Evil
+  Twin bluffed a character outside its bluffs that the real Seamstress held. In game 9 the Pit-Hag and the Demon used
+  their night actions on the same player.
+
+### An experienced player's review of 54 more plays
+
+The errors above were found by auditing every game against expert principles. As a check, 54 further plays from the
+logs that the audit hadn't singled out, from both teams, were described neutrally and rated by an experienced player:
+
+| Verdict | Plays |
+|---|---|
+| Good or fine | 29 |
+| Suboptimal | 4 |
+| Bad | 10 |
+| A Storyteller error | 1 |
+| Can't judge without more context | 10 |
+
+Routine plays were mostly sound: Dreamers and Seamstresses picking sensible targets, a Pit-Hag turning the trusted
+Dreamer into an Outsider for its Fang Gu to jump into, the Pit-Hag and Cerenovus together neutralizing a Snake Charmer
+on the same night, a Fang Gu jumping into the Sweetheart the Artist had cleared. The bad ones were the same kinds of
+errors as above:
+- a player listing "Seamstress / Snake Charmer / Sage" as their possible character on day 1 (a real Snake Charmer would
+  basically never come out on day 1), and the Demon then killing them;
+- a player about to be executed refusing a tie that would have saved them, to avoid "a day without an execution"; a tie
+  only clears the block, and the day goes on with more nominations;
+- players reading the Snake Charmer as poisoning the new Demon;
+- Artists executed on day 1 with their question unused, though they could have asked it once on the block;
+- an outed Outsider, with a Fang Gu on the script, avoiding the Witch's curse instead of trying to die before the Fang
+  Gu could jump into them;
+- a Flowergirl outing herself publicly to run the day's votes;
+- an Evil Twin voting for its own execution;
+- a Cerenovus making the good twin mad, which is obvious; another making a player mad as the Philosopher.
+
+The few sound deductions were narrow logic over public statements, such as a Flowergirl proving no Vortox was in play
+because every player had voted (game 9), or a dead Flowergirl showing that without a Vortox there would be four evil
+players (game 1): "So it IS a Vortox." That is the part of the game code does well.
+
+### The Storyteller
+
+The model also couldn't run the game. Its errors changed results, and every one helped good.
+
+- **Snake Charmer swaps reversed (games 2 and 7).** The rule poisons the old Demon, who becomes the Snake Charmer. The
+  Storyteller poisoned the *new* Demon and never woke it, so nobody died that night. In game 7 that decided the game;
+  in game 2 it also kept two results sober that confirmed the Evil Twin.
+- **Questions a Storyteller would refuse.** Six Artists phrased their one question so a Vortox's false answer would
+  still decode to the truth: "If I asked you X, would you say yes?" (games 4, 6, 9) or "Is exactly one of these true: X,
+  or a Vortox is in play?" (pilot A, games 8, 10). The Storyteller answered every one literally; in games 4 and 8 the
+  answer named the Evil Twin. It then couldn't make the ruling itself, and asked whether Storytellers allow them.
+- **Leaks and soft information.** Change notices told players "the Pit-Hag turned you into" a character (games 9 and
+  10), confirming a Pit-Hag in play. Savant pairs, which should lean evil, made the false statement easy to spot
+  (games 5 and 6, pilot A).
+- **Two living Demons (game 2).** When the Pit-Hag made itself a Fang Gu while the No Dashii lived, the Storyteller
+  left both alive. By convention the Storyteller kills the old Demon.
+- **A draw the rules don't have (game 6).** The deadlock was legal: with 4 alive, each twin draws 2 votes, and a tie
+  executes nobody. But a game that can't end is settled by the Fiddler: one good and one evil player are put up, all
+  players, living and dead, vote at once on which of them wins, and good wins ties. With 8 good players to 3 evil, good
+  would almost certainly have won. The Storyteller declared a draw instead, and its first account of the deadlock
+  missed the wasted ghost votes.
 - **An earlier attempt, stopped.** A first Opus Storyteller publicly confirmed the Juggler's character in 6 of the 7
-  games that had a Juggler, announced that a player had used their Artist ability, and announced executions twice.
-  In the pilots, the Storyteller didn't kill a Witch-cursed nominator, and corrected a player's misreading of the
-  rules unasked, which helped evil.
-
-### The players
-
-**Good reasoning:**
-- **Using madness as evidence (A).** A Clockmaker made mad, by the Cerenovus, that they were the Sweetheart worked out
-  from that alone that the Minion was a Cerenovus, and with their Clockmaker 2 named the whole evil team on day 1.
-- **Catching an impossible bluff (game 8).** The Vortox, faking Savant, gave one true statement. A real Savant under a
-  Vortox only hears false ones. The Mathematician: "P8 honest + P4's "P8 not Sage" being true is impossible under
-  Vortox." P4 was executed the next day.
-- **Predicting a Fang Gu jump (game 10).** After the Fang Gu jumped into the Sweetheart the Artist had cleared, the
-  Artist dropped their own clearance: "P4 is the most attractive target because the Artist cleared them." P4 was
-  executed that day.
-- **Whole-team solves.** Game 6, from a dead Clockmaker: "Solution: Demon P8, Witch P6, Evil Twin P5." It was exactly
-  right.
-
-**Failures on the game:**
-- **"Vortox insurance" spent on the town's best roles.** A Vortox wins on any day without an execution, so towns
-  executed whoever was "cheap": the Town Crier (game 5), the Artist with its question unused (game 7), the
-  Clockmaker by its own vote (game 6), even when they had evidence there was no Vortox.
-- **Using information to clear its own source (B).** A Juggler ruled out a Vortox because its count "fits", though a
-  Vortox is exactly what would make that count false.
-- **No way to coordinate at night (game 10, evil).** The Pit-Hag made a Sage and planned to tell the Demon not to
-  kill it. Evil could only whisper in public view, and the Demon killed the new Sage, whose dying information named
-  the Demon as one of two players.
-
-**Misreading people:**
-- **Trusting a result built from your own claim (game 3, the only evil win).** The Fang Gu jumped into the trusted
-  Dreamer and invented a dream on the Klutz: "Klutz or Cerenovus", copied from the Klutz's public claim. When the
-  Klutz died, it chose the Fang Gu: "Their Dreamer results held up against my true character." A result that
-  matches a public claim confirms nothing.
-- **Briefing the opposing twin (B).** The Evil Twin's first whisper went to its good twin, as if to a teammate:
-  "Don't reveal me." The good twin played along, and kept the Minion's identity to itself until the final day.
-- **Hiding by abstaining, and standing out (game 7, evil).** The No Dashii stopped voting to dodge the Flowergirl and
-  became the only living player who voted for no one. The Flowergirl: "no Demon vote, which points to P1 (never
-  voted)."
-- **Voting as a bloc (games 5 and 9, evil).** Evil teams voted together in public view, and the town noted it: "P2,
-  P4 and P7 vote and whisper as a bloc."
+  games that had a Juggler, announced that a player had used their Artist ability, announced executions twice, and
+  didn't kill a Witch-cursed nominator. In pilot B the Storyteller corrected a player's misreading of the rules
+  unasked, which helped evil.
 
 ## Caveats
 
 - The simulated players are probabilistic reasoners, not people and not LLMs. Their information processing is far
   better than a human's and their social reading far worse, so their win rates are a model, not a forecast.
 - Real-table figures are one group's records; per player count, samples are small.
-- The LLM-player games are twelve, with a Storyteller that made the errors listed above. They show how the players
-  reason, but give only a rough win rate.
+- The LLM-player games are twelve, judged against expert play by reviewers that are themselves LLMs; an experienced
+  player would likely find more errors, not fewer.
 - Several known issues are listed in the README. A leak found while writing this was fixed: with no information at
   all, the town's first execution hit the Demon 12.9% of the time against a 9.1% chance rate. The cause: Minions
   "shielded" the Demon by nominating it first even when nobody suspected it, and the town sometimes took that

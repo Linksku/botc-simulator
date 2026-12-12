@@ -1497,7 +1497,10 @@ def _weigh(G, nb):
     if G.hist is not None:  # a dead Demon: only if the history explains the game going on (else none)
         dead = np.isfinite(np.append(G.death_window, np.inf)[G.demon]) if G.death_window is not None \
             else np.zeros(G.K, dtype=bool)
-        dr = np.where(dead, np.where(G.hist.dead_ok, np.append(nb.demon_facts, 0.0)[G.demon], -BIG), dr)
+        # (the history explains a first death; a dead player executed again with the game going on
+        # is no Demon at all - a seeming-dead Zombuul dies for good: rec.not_demon's hard facts)
+        ruled_out = np.append(np.where(np.asarray(rec.not_demon) <= -BIG, -BIG, 0.0), 0.0)[G.demon]
+        dr = np.where(dead, np.where(G.hist.dead_ok, np.append(nb.demon_facts, 0.0)[G.demon] + ruled_out, -BIG), dr)
     lw += nb.social[G.w] + G.evil @ np.asarray(evil_row) + dr - G.proposal
     if not G.ws.flat:  # (each world shape's share of the prior: a Lord of Typhon's line, a Summoner's no Demon)
         lw += G.ws.log_prior[G.w]

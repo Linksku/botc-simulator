@@ -234,12 +234,17 @@ class Deaths:
         Advocate, a Fool) or was already dead."""
         self.stats["executions"].append(self.T(p))
         self.state["executed"] = p
+        self.state["last_executed_before"] = self.state.get("last_executed")
         self.state["last_executed"] = (self.day, p)
         dead_already = p not in self.alive and p not in self.undead
         if self.kill(p, "execution"):
             self.executed_today = p if p not in self.alive else None
         elif dead_already:
             self.log(f"  {self.name(p)} (already dead) is executed.")
+            # (the town's one try at a seeming-dead Demon, or its one at a Mastermind's extra day:
+            # yesterday's executee again - neither is tried twice)
+            kind = "mastermind_tried" if self.state.get("last_executed_before") == (self.day - 1, p) else "dead_executed"
+            self.state[kind] = self.state.get(kind, 0) + 1
             self.record.died_not_demon(p)  # (and the game goes on: not a Demon only seeming dead)
         else:
             self.log(f"  {self.name(p)} is executed but survives.")

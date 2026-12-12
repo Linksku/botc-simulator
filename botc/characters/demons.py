@@ -7,6 +7,7 @@ player who believes they're this Demon wakes and "kills", and nothing happens - 
 learns their choices.
 """
 import itertools
+from collections import Counter
 import math
 
 import numpy as np
@@ -181,8 +182,11 @@ class DemonBase(Character):
         if cfg.demon_kill == "random":
             return rng.choice(good)
         _, p_evil = g.room.beliefs()
+        # who already lived through its attack: protected then (a Monk's, an Innkeeper's, a Soldier) and
+        # likely again - each failure makes them a worse target (even to an unthinking Demon)
+        failed = Counter(g.state.get("failed_kills", {}).values())
         if rng.random() >= cfg.evil_logic:
-            return g.rough_pick(good, lambda t: 1 - p_evil[t])
+            return g.rough_pick(good, lambda t: (1 - p_evil[t]) * 0.2 ** failed[t])
 
         # (a Lunatic knows only what's public: the claims - not evil's whispers or a Spy's Grimoire)
         view = (lambda x: g.claimed(x) or UNKNOWN) if p in g.deluded else g.evil_view
@@ -193,7 +197,7 @@ class DemonBase(Character):
         def value(t):
             c = view(t)
             v = c.kill_value(g, t) * (1 - p_evil[t]) + hunted.get(t, 0) * 0.1 * c.kill_factor
-            return v * (0.1 if t in covered else 1.0)
+            return v * (0.1 if t in covered else 1.0) * 0.2 ** failed[t]
         ranked = sorted(good, key=lambda t: (-value(t), rng.random()))
         if len(ranked) > 2 and rng.random() < cfg.imp_frame:
             return ranked[1]  # spare the top target, to frame them

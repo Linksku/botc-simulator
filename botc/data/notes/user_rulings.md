@@ -31,6 +31,8 @@ puzzles use older character versions.
   - The Gossip's death can land on a dead player, for example when a real kill would end the game.
   - With no Demon and no Mastermind alive, evil loses.
   - On the Mastermind's extra day with no execution, good wins.
+  - A game that can never end goes to the Fiddler: one good and one evil player are put up, and everyone, living and
+    dead, votes at once on which of them wins. Good wins ties.
   - If the player holding Lil' Monsta is executed, evil loses.
   - The Gambler's guess is private, and a surviving Gambler may just be poisoned.
   - The Storyteller doesn't announce a death followed by a revival.
